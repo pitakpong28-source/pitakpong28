@@ -1,0 +1,57 @@
+name: Build ESP32 Firmware (.bin)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'firmware/**'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SKETCH_DIR: firmware/esp32_studio
+      BOARD_ID: esp32_s3_n16r8
+      FQBN: "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,PartitionScheme=app3M_fat9M_16MB,CDCOnBoot=cdc"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install arduino-cli
+        uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 Core & ArduinoJson
+        run: |
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "ArduinoJson"
+
+      - name: Compile ESP32 Firmware (.bin)
+        run: |
+          mkdir -p dist
+          arduino-cli compile --fqbn "$FQBN" --export-binaries --output-dir dist "$SKETCH_DIR"
+          ls -lh dist/
+
+      - name: Rename release binaries
+        run: |
+          cd dist
+          for f in *.ino.bin; do [ -f "$f" ] && cp "$f" "${BOARD_ID}_app.bin"; done
+          for f in *.ino.bootloader.bin; do [ -f "$f" ] && cp "$f" "${BOARD_ID}_bootloader.bin"; done
+          for f in *.ino.partitions.bin; do [ -f "$f" ] && cp "$f" "${BOARD_ID}_partitions.bin"; done
+          sha256sum *.bin > SHA256SUMS.txt
+
+      - name: Publish to GitHub Releases (latest)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: ESP32 Studio Firmware (S3 N16R8)
+          files: |
+            dist/${BOARD_ID}_app.bin
+            dist/${BOARD_ID}_bootloader.bin
+            dist/${BOARD_ID}_partitions.bin
+            dist/SHA256SUMS.txt
