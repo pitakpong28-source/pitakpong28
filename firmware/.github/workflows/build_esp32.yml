@@ -29,10 +29,11 @@ jobs:
         run: |
           arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-          arduino-cli lib install "ArduinoJson"
+          arduino-cli lib install "ArduinoJson@6.21.5"
 
       - name: Compile ESP32 Firmware (.bin)
         run: |
+          test -f "$SKETCH_DIR/esp32_studio.ino" || (echo "Missing $SKETCH_DIR/esp32_studio.ino" && exit 1)
           mkdir -p dist
           arduino-cli compile --fqbn "$FQBN" --export-binaries --output-dir dist "$SKETCH_DIR"
           ls -lh dist/
